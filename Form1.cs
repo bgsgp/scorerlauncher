@@ -70,6 +70,12 @@ public partial class Form1 : Form
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
     }
 
+    protected override void OnHandleDestroyed(EventArgs e)
+    {
+        SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+        base.OnHandleDestroyed(e);
+    }
+
     private void InitializeNameValidator()
     {
         try
@@ -459,13 +465,7 @@ public partial class Form1 : Form
             chkDarkMode.ForeColor = textColor;
             if (chkDarkMode.Checked != isDarkMode)
             {
-                chkDarkMode.CheckedChanged -= null;
                 chkDarkMode.Checked = isDarkMode;
-                chkDarkMode.CheckedChanged += (s, e) =>
-                {
-                    if (chkDarkMode.Checked != isDarkMode)
-                        ApplyColorMode(chkDarkMode.Checked);
-                };
             }
         }
 
@@ -747,20 +747,24 @@ public partial class Form1 : Form
             var invalidEntries = new List<(int group, double score, string name)>();
             foreach (var change in changes)
             {
-                // 按顿号拆分多个姓名
                 var parts = change.name.Split('、', StringSplitOptions.RemoveEmptyEntries);
                 bool allValid = true;
                 foreach (var part in parts)
                 {
                     string singleName = part.Trim();
                     if (string.IsNullOrEmpty(singleName)) continue;
-                    float prob = _nameValidator.GetProbability(singleName);
-                    System.Diagnostics.Debug.WriteLine($"[AI校验] {singleName} → 有效概率: {prob:F4}");
-                    if (!_nameValidator.IsValid(singleName))
+
+                    if (_nameValidator.TryGetProbability(singleName, out float prob))
                     {
-                        allValid = false;
-                        break;
+                        System.Diagnostics.Debug.WriteLine($"[AI校验] {singleName} → 有效概率: {prob:F4}");
+                        allValid &= prob >= 0.65f;
                     }
+                    else
+                    {
+                        allValid = true;
+                    }
+
+                    if (!allValid) break;
                 }
                 if (!allValid)
                     invalidEntries.Add(change);
@@ -816,6 +820,14 @@ public partial class Form1 : Form
     private static void UpdateExcel(List<(int group, double score, string name)> changes, string item, string operatorName)
     {
         string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ExcelFile);
+        lock (_excelLock)
+        {
+            UpdateExcelLocked(path, changes, item, operatorName);
+        }
+    }
+
+    private static void UpdateExcelLocked(string path, List<(int group, double score, string name)> changes, string item, string operatorName)
+    {
         using var wb = File.Exists(path) ? new XLWorkbook(path) : new XLWorkbook();
         var wsRec = wb.Worksheets.Contains("RECORD") ? wb.Worksheet("RECORD") : wb.AddWorksheet("RECORD");
         var wsLog = wb.Worksheets.Contains("LOG") ? wb.Worksheet("LOG") : wb.AddWorksheet("LOG");
@@ -851,6 +863,7 @@ public partial class Form1 : Form
     }
 
     // 记录跳过校验日志（追加，同一天多次调用会累加）
+    private static readonly object _excelLock = new();
     private static readonly object _logLock = new();
     private void LogSkippedValidation(List<(int group, double score, string name)> invalidEntries, string item, string operatorName)
     {

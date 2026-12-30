@@ -8,9 +8,10 @@ using Newtonsoft.Json;
 
 namespace scorerlauncher
 {
-    public class NameValidator : IDisposable
+    public sealed class NameValidator : IDisposable
     {
         private readonly InferenceSession _session;
+        private readonly object _inferenceLock = new();
         private readonly Dictionary<string, int> _vocab;
         private readonly int _maxLength;
         private readonly string _inputName;
@@ -78,17 +79,19 @@ namespace scorerlauncher
         /// <summary>获取姓名有效的概率（经过 sigmoid 归一化）</summary>
         public float GetProbability(string name)
         {
-            long[] indices = EncodeName(name);
-            var inputTensor = new DenseTensor<long>(indices, new[] { 1, _maxLength });
-            var inputs = new List<NamedOnnxValue>
+            lock (_inferenceLock)
             {
-                NamedOnnxValue.CreateFromTensor(_inputName, inputTensor)
-            };
-            using var results = _session.Run(inputs);
-            var outputTensor = results.First(x => x.Name == _outputName).AsTensor<float>();
-            float logit = outputTensor[0, 1];   // 取正类分数，与 Python 的 outputs[0][0,1] 一致
-            float prob = 1.0f / (1.0f + MathF.Exp(-logit));
-            return prob;
+                long[] indices = EncodeName(name);
+                var inputTensor = new DenseTensor<long>(indices, new[] { 1, _maxLength });
+                var inputs = new List<NamedOnnxValue>
+                {
+                    NamedOnnxValue.CreateFromTensor(_inputName, inputTensor)
+                };
+                using var results = _session.Run(inputs);
+                var outputTensor = results.First(x => x.Name == _outputName).AsTensor<float>();
+                float logit = outputTensor[0, 1];
+                return 1.0f / (1.0f + MathF.Exp(-logit));
+            }
         }
 
         /// <summary>判断是否为有效姓名（概率 >= 0.65）</summary>
@@ -97,23 +100,32 @@ namespace scorerlauncher
             return GetProbability(name) >= 0.65f;
         }
 
-        public void Dispose()
+        public bool TryGetProbability(string name, out float probability)
         {
-            Dispose(true);
-            GC.SuppressFinalize(this);
+            try
+            {
+                probability = GetProbability(name);
+                return true;
+            }
+            catch
+            {
+                probability = 0f;
+                return false;
+            }
         }
 
-        protected virtual void Dispose(bool disposing)
+        public void Dispose()
         {
             if (_disposed)
                 return;
 
-            if (disposing)
+            lock (_inferenceLock)
             {
-                _session?.Dispose();
+                _session.Dispose();
+                _disposed = true;
             }
 
-            _disposed = true;
+            GC.SuppressFinalize(this);
         }
     }
 }
