@@ -6,9 +6,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>preview</LangVersion> <!-- C# 14 需要预览标志 -->
-    <Version>7.6.2</Version>
-    <AssemblyVersion>7.6.2.0</AssemblyVersion>
-    <FileVersion>7.6.2.0</FileVersion>
+    <Version>7.6.3</Version>
+    <AssemblyVersion>7.6.3.0</AssemblyVersion>
+    <FileVersion>7.6.3.0</FileVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks> <!-- 若需指针操作，此处不需 -->
     <ApplicationIcon>ico.ico</ApplicationIcon>
   </PropertyGroup>

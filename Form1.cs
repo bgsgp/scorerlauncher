@@ -68,7 +68,6 @@ public partial class Form1 : Form
         ApplyColorMode(IsSystemDarkMode());
         LoadNotices();
         SetEntryAreaEnabled(false);
-        Resize += OnFormResize;
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
     }
 
@@ -168,10 +167,12 @@ public partial class Form1 : Form
     {
         Text = "乞分君";
         ClientSize = new Size(1100, 650);
-        StartPosition = FormStartPosition.CenterScreen;
-        FormBorderStyle = FormBorderStyle.Sizable;
-        BackColor = Color.FromArgb(240, 240, 240);
-        MinimumSize = new Size(1000, 600);
+        MinimumSize = new Size(1100, 650);
+        MaximumSize = new Size(1100, 650);
+        FormBorderStyle = FormBorderStyle.FixedSingle;
+        MaximizeBox = false;
+        AutoScaleMode = AutoScaleMode.None;
+        Font = new Font("微软雅黑", 9F, FontStyle.Regular, GraphicsUnit.Point);
 
         // ---------- 登录区域 ----------
         loginPanel = new Panel

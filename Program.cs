@@ -15,7 +15,6 @@ static class Program
     {
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
 
         string mode = args.Length > 0
             && args[0].Equals("-kc", StringComparison.OrdinalIgnoreCase)
