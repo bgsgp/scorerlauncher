@@ -27,6 +27,7 @@ public partial class Form1 : Form
     private readonly BindingList<ScoreEntryModel> scoreEntries = new() { new ScoreEntryModel() };
 
     private Panel? loginPanel;
+    private Panel? rightPanel;
     private TextBox? passwordTextBox;
     private Button? confirmButton;
     private Button? logoutButton;
@@ -67,6 +68,7 @@ public partial class Form1 : Form
         ApplyColorMode(IsSystemDarkMode());
         LoadNotices();
         SetEntryAreaEnabled(false);
+        Resize += OnFormResize;
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
     }
 
@@ -175,7 +177,9 @@ public partial class Form1 : Form
         loginPanel = new Panel
         {
             Location = new Point(20, 20),
-            Size = new Size(420, 130),
+            Width = 420,
+            Height = 130,
+            Anchor = AnchorStyles.Top | AnchorStyles.Left,
             BackColor = Color.FromArgb(248, 249, 250),
             BorderStyle = BorderStyle.FixedSingle
         };
@@ -231,7 +235,9 @@ public partial class Form1 : Form
         entryPanel = new Panel
         {
             Location = new Point(20, 170),
-            Size = new Size(680, 420),
+            Width = 680,
+            Height = 420,
+            Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left,
             BackColor = Color.FromArgb(248, 249, 250),
             BorderStyle = BorderStyle.FixedSingle
         };
@@ -324,7 +330,7 @@ public partial class Form1 : Form
         entryPanel.Controls.Add(submitButton);
 
         // ---------- 右侧通知区域 ----------
-        Panel rightPanel = new Panel
+        rightPanel = new Panel
         {
             Location = new Point(720, 20),
             Size = new Size(350, 570),
@@ -370,10 +376,11 @@ public partial class Form1 : Form
         chkDarkMode = new CheckBox
         {
             Text = "暗夜模式",
-            Location = new Point(950, 600),
             AutoSize = true,
+            Anchor = AnchorStyles.Right | AnchorStyles.Bottom,
             BackColor = Color.Transparent
         };
+        chkDarkMode.Location = new Point(Width - chkDarkMode.PreferredSize.Width - 25, Height - chkDarkMode.PreferredSize.Height - 25);
         chkDarkMode.CheckedChanged += (s, e) =>
         {
             if (chkDarkMode.Checked != isDarkMode)
@@ -415,10 +422,60 @@ public partial class Form1 : Form
         catch { return false; }
     }
 
+    private void OnFormResize(object? sender, EventArgs e)
+    {
+        if (rightPanel != null)
+        {
+            rightPanel.Width = Math.Max(350, ClientSize.Width - rightPanel.Left - 20);
+        }
+
+        if (entryPanel != null)
+        {
+            entryPanel.Height = Math.Max(420, ClientSize.Height - entryPanel.Top - 25);
+            if (scoreDataGridView != null)
+                scoreDataGridView.Size = new Size(Math.Max(650, entryPanel.ClientSize.Width - 30), Math.Max(260, entryPanel.ClientSize.Height - 160));
+        }
+
+        if (chkDarkMode != null)
+        {
+            chkDarkMode.Location = new Point(
+                ClientSize.Width - chkDarkMode.PreferredSize.Width - 25,
+                ClientSize.Height - chkDarkMode.PreferredSize.Height - 25);
+        }
+    }
+
     private void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
     {
         if (e.Category == UserPreferenceCategory.General)
             BeginInvoke(() => ApplyColorMode(IsSystemDarkMode()));
+    }
+
+    private void ApplyThemeToChildren(Control? parent, bool dark)
+    {
+        if (parent == null) return;
+
+        var panelBg = dark ? Color.FromArgb(45, 45, 45) : Color.FromArgb(248, 249, 250);
+        var textColor = dark ? Color.White : Color.Black;
+
+        foreach (Control control in parent.Controls)
+        {
+            if (control is TextBox || control is ComboBox)
+            {
+                control.BackColor = dark ? Color.FromArgb(60, 60, 60) : Color.White;
+                control.ForeColor = textColor;
+            }
+            else if (control is Label)
+            {
+                control.ForeColor = textColor;
+            }
+            else if (control is Panel)
+            {
+                control.BackColor = dark ? panelBg : control == rightPanel ? Color.White : panelBg;
+                control.ForeColor = textColor;
+            }
+
+            ApplyThemeToChildren(control, dark);
+        }
     }
 
     private void ApplyColorMode(bool dark)
@@ -433,7 +490,11 @@ public partial class Form1 : Form
         BackColor = bgColor;
         if (loginPanel != null) loginPanel.BackColor = panelBg;
         if (entryPanel != null) entryPanel.BackColor = panelBg;
+        if (rightPanel != null) rightPanel.BackColor = dark ? Color.FromArgb(30, 30, 30) : Color.White;
 
+        ApplyThemeToChildren(loginPanel, dark);
+        ApplyThemeToChildren(entryPanel, dark);
+        ApplyThemeToChildren(rightPanel, dark);
         if (scoreDataGridView != null)
         {
             scoreDataGridView.BackgroundColor = dark ? Color.FromArgb(30, 30, 30) : Color.White;
